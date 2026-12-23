@@ -175,6 +175,51 @@
       font-size: 0.9rem;
       word-break: break-all;
     }
+
+    .history-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    .history-table th,
+    .history-table td {
+      text-align: left;
+      padding: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .history-table th {
+      color: #475569;
+      font-weight: 600;
+    }
+
+    .history-empty {
+      color: #64748b;
+      font-size: 0.9rem;
+    }
+
+    .tx-type {
+      font-weight: 700;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+    }
+
+    .tx-DEPOSIT {
+      background-color: #dcfce7;
+      color: var(--success);
+    }
+
+    .tx-WITHDRAW {
+      background-color: #fee2e2;
+      color: var(--error);
+    }
+
+    .tx-TRANSFER {
+      background-color: #dbeafe;
+      color: var(--primary);
+    }
   </style>
 </head>
 <body>
@@ -215,8 +260,22 @@
         <button onclick="depositMoney()" style="background-color: var(--success);">Depositar</button>
         <button onclick="withdrawMoney()" class="btn-secondary">Retirar</button>
       </div>
-      <button onclick="getBalance()" style="margin-top: 0.5rem; background-color: #0f172a;">Consultar Saldo</button>
+      <div class="btn-group" style="margin-top: 0.5rem;">
+        <button onclick="getBalance()" style="background-color: #0f172a;">Consultar Saldo</button>
+        <button onclick="loadTransactionHistory()" style="background-color: #7c3aed;">Ver Historial</button>
+      </div>
       <div id="op-result" class="result-box" style="display: none;"></div>
+    </div>
+
+    <!-- Historial de Movimientos -->
+    <div class="card full-width">
+      <h2>Historial de Movimientos</h2>
+      <div class="form-group">
+        <label for="history-id">ID de Billetera</label>
+        <input type="text" id="history-id" placeholder="ej. wallet-123">
+      </div>
+      <button onclick="loadTransactionHistory()">Consultar Historial</button>
+      <div id="history-list" style="margin-top: 1rem;"></div>
     </div>
 
     <!-- Transferencias -->
@@ -318,6 +377,76 @@
         resultBox.textContent = `Saldo actual de ${res.id}: $${res.balance.toFixed(2)}`;
         showAlert(`Consulta de saldo exitosa para '${res.id}'`, true);
       }
+    }
+
+    async function loadTransactionHistory() {
+      const opId = document.getElementById('op-id').value.trim();
+      const historyId = document.getElementById('history-id').value.trim();
+      const id = historyId || opId;
+
+      if (!id) {
+        showAlert('Ingrese el ID de la billetera para ver su historial', false);
+        return;
+      }
+
+      document.getElementById('history-id').value = id;
+
+      const res = await apiCall(`/wallets/${id}/transactions`, 'GET');
+      const listEl = document.getElementById('history-list');
+      listEl.textContent = '';
+
+      if (!Array.isArray(res) || res.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'history-empty';
+        empty.textContent = `La billetera '${id}' no tiene movimientos registrados.`;
+        listEl.appendChild(empty);
+        return;
+      }
+
+      const table = document.createElement('table');
+      table.className = 'history-table';
+
+      const thead = document.createElement('thead');
+      const headerRow = document.createElement('tr');
+      ['Fecha', 'Tipo', 'Monto', 'Origen', 'Destino'].forEach((text) => {
+        const th = document.createElement('th');
+        th.textContent = text;
+        headerRow.appendChild(th);
+      });
+      thead.appendChild(headerRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      res.forEach((tx) => {
+        const row = document.createElement('tr');
+
+        const dateCell = document.createElement('td');
+        dateCell.textContent = new Date(tx.createdAt).toLocaleString();
+
+        const typeCell = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = `tx-type tx-${String(tx.type).toUpperCase()}`;
+        badge.textContent = tx.type;
+        typeCell.appendChild(badge);
+
+        const amountCell = document.createElement('td');
+        amountCell.textContent = `$${Number(tx.amount).toFixed(2)}`;
+
+        const sourceCell = document.createElement('td');
+        sourceCell.textContent = tx.sourceWalletId || '-';
+
+        const targetCell = document.createElement('td');
+        targetCell.textContent = tx.targetWalletId || '-';
+
+        row.appendChild(dateCell);
+        row.appendChild(typeCell);
+        row.appendChild(amountCell);
+        row.appendChild(sourceCell);
+        row.appendChild(targetCell);
+        tbody.appendChild(row);
+      });
+      table.appendChild(tbody);
+      listEl.appendChild(table);
     }
 
     async function depositMoney() {

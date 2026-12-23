@@ -11,7 +11,11 @@ export class Withdraw {
     }
     const amount = Money.fromAmount(amountValue);
     wallet.withdraw(amount);
-    await this.walletRepository.save(wallet);
+    if (this.walletRepository.withdraw) {
+      await this.walletRepository.withdraw(wallet, amount);
+    } else {
+      await this.walletRepository.save(wallet);
+    }
     return wallet.balance.amount;
   }
 }

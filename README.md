@@ -11,7 +11,7 @@ El proyecto sigue estrictamente los principios de **Clean Architecture** y **Dom
 ```text
 src/
 ├── domain/                  # Núcleo de negocio (Entidades, Value Objects, Errores, Servicios de Dominio, Puertos/Repositorios)
-├── application/             # Casos de uso de la aplicación (CreateWallet, Deposit, Withdraw, Transfer, GetBalance)
+├── application/             # Casos de uso de la aplicación (CreateWallet, Deposit, Withdraw, Transfer, GetBalance, GetTransactionHistory)
 └── infrastructure/          # Detalles técnicos (Servidor Express, Controladores, Rutas, Middlewares, Persistencia SQLite)
 ```
 
@@ -144,6 +144,44 @@ Las operaciones de modificación de saldo (`POST /wallets/:id/deposit`, `POST /w
     -H "Content-Type: application/json" \
     -d '{"sourceId": "wallet-1", "targetId": "wallet-2", "amount": 30.00}'
   ```
+
+### 6. Consultar Historial de Movimientos
+- **GET** `/wallets/:id/transactions`
+- **Headers:** `x-api-key: dev-secret-key`
+- **Query params:**
+  - `limit` (opcional): número máximo de movimientos a retornar. Por defecto `50`, máximo `100`. Valores inválidos o no positivos usan el valor por defecto.
+- **Respuesta:** arreglo de movimientos ordenados del más reciente al más antiguo. Cada movimiento incluye `id`, `type` (`DEPOSIT`, `WITHDRAW`, `TRANSFER`), `sourceWalletId`, `targetWalletId`, `amount` y `createdAt`.
+- **Ejemplo cURL:**
+  ```bash
+  curl -X GET "http://localhost:3000/wallets/wallet-1/transactions?limit=10" \
+    -H "x-api-key: dev-secret-key"
+  ```
+- **Respuesta de ejemplo:**
+  ```json
+  [
+    {
+      "id": "9b1c...",
+      "type": "DEPOSIT",
+      "sourceWalletId": null,
+      "targetWalletId": "wallet-1",
+      "amount": 50,
+      "createdAt": "2026-01-01T12:00:00.000Z"
+    }
+  ]
+  ```
+
+---
+
+## 🖥️ Interfaz Web
+
+El servidor sirve una interfaz web interactiva en `http://localhost:3000/` (archivo `public/index.html`) desde la cual se pueden realizar todas las operaciones:
+
+- **Crear Billetera:** formulario con ID y saldo inicial opcional.
+- **Operar Billetera:** consultar saldo, depositar, retirar y ver el historial de movimientos de la billetera seleccionada.
+- **Historial de Movimientos:** consulta `GET /wallets/:id/transactions` y muestra una tabla con fecha, tipo (`DEPOSIT`, `WITHDRAW`, `TRANSFER`), monto, billetera origen y billetera destino. Incluye un mensaje cuando la billetera no tiene movimientos.
+- **Transferencias:** transferir fondos entre dos billeteras.
+
+La interfaz incluye automáticamente el header `x-api-key: dev-secret-key` y genera un `Idempotency-Key` único en cada operación `POST`.
 
 ---
 

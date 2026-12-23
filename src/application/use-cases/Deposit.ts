@@ -11,7 +11,11 @@ export class Deposit {
     }
     const amount = Money.fromAmount(amountValue);
     wallet.deposit(amount);
-    await this.walletRepository.save(wallet);
+    if (this.walletRepository.deposit) {
+      await this.walletRepository.deposit(wallet, amount);
+    } else {
+      await this.walletRepository.save(wallet);
+    }
     return wallet.balance.amount;
   }
 }

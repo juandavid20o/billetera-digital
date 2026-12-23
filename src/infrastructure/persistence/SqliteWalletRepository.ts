@@ -88,6 +88,77 @@ export class SqliteWalletRepository implements WalletRepository {
     executeTransfer(source, target, amount);
   }
 
+  async deposit(wallet: Wallet, amount: Money): Promise<void> {
+    const executeDeposit = this.db.transaction((w: Wallet, amt: Money) => {
+      const now = new Date().toISOString();
+      const txId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+
+      const updateW = this.db.prepare(`
+        UPDATE wallets SET balance_cents = ?, updated_at = ? WHERE id = ?
+      `);
+      updateW.run(w.balance.cents, now, w.id);
+
+      const insertTx = this.db.prepare(`
+        INSERT INTO transactions (id, type, source_wallet_id, target_wallet_id, amount_cents, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `);
+      insertTx.run(txId, 'DEPOSIT', null, w.id, amt.cents, now);
+    });
+
+    executeDeposit(wallet, amount);
+  }
+
+  async withdraw(wallet: Wallet, amount: Money): Promise<void> {
+    const executeWithdraw = this.db.transaction((w: Wallet, amt: Money) => {
+      const now = new Date().toISOString();
+      const txId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+
+      const updateW = this.db.prepare(`
+        UPDATE wallets SET balance_cents = ?, updated_at = ? WHERE id = ?
+      `);
+      updateW.run(w.balance.cents, now, w.id);
+
+      const insertTx = this.db.prepare(`
+        INSERT INTO transactions (id, type, source_wallet_id, target_wallet_id, amount_cents, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `);
+      insertTx.run(txId, 'WITHDRAW', w.id, null, amt.cents, now);
+    });
+
+    executeWithdraw(wallet, amount);
+  }
+
+  async getTransactionHistory(walletId: string, limit: number = 50): Promise<any[]> {
+    const normalizedLimit = Number.isFinite(limit)
+      ? Math.min(Math.max(Math.floor(limit), 1), 100)
+      : 50;
+
+    const stmt = this.db.prepare(`
+      SELECT id, type, source_wallet_id, target_wallet_id, amount_cents, created_at
+      FROM transactions
+      WHERE source_wallet_id = ? OR target_wallet_id = ?
+      ORDER BY created_at DESC, rowid DESC
+      LIMIT ?
+    `);
+    const rows = stmt.all(walletId, walletId, normalizedLimit) as Array<{
+      id: string;
+      type: string;
+      source_wallet_id: string | null;
+      target_wallet_id: string | null;
+      amount_cents: number;
+      created_at: string;
+    }>;
+
+    return rows.map(row => ({
+      id: row.id,
+      type: row.type,
+      sourceWalletId: row.source_wallet_id,
+      targetWalletId: row.target_wallet_id,
+      amount: row.amount_cents / 100,
+      createdAt: row.created_at
+    }));
+  }
+
   getIdempotency(key: string): { statusCode: number; responseBody: any } | null {
     const stmt = this.db.prepare(`SELECT status_code, response_body FROM idempotency_keys WHERE key = ?`);
     const row = stmt.get(key) as { status_code: number; response_body: string } | undefined;

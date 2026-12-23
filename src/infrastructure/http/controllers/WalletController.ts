@@ -4,6 +4,7 @@ import { GetBalance } from '../../../application/use-cases/GetBalance';
 import { Deposit } from '../../../application/use-cases/Deposit';
 import { Withdraw } from '../../../application/use-cases/Withdraw';
 import { Transfer } from '../../../application/use-cases/Transfer';
+import { GetTransactionHistory } from '../../../application/use-cases/GetTransactionHistory';
 import { WalletRepository } from '../../../domain/repositories/WalletRepository';
 
 export class WalletController {
@@ -13,6 +14,7 @@ export class WalletController {
     private depositUseCase: Deposit,
     private withdrawUseCase: Withdraw,
     private transferUseCase: Transfer,
+    private getTransactionHistoryUseCase: GetTransactionHistory,
     private walletRepository: WalletRepository
   ) {}
 
@@ -66,6 +68,23 @@ export class WalletController {
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       return res.status(404).json({ error: message });
+    }
+  };
+
+  getTransactionHistory = async (req: Request, res: Response): Promise<Response> => {
+    try {
+      const id = String(req.params.id);
+      const rawLimit = Array.isArray(req.query.limit) ? req.query.limit[0] : req.query.limit;
+      const parsedLimit = rawLimit !== undefined ? Number(rawLimit) : NaN;
+      const limit = Number.isFinite(parsedLimit) && parsedLimit > 0
+        ? Math.min(Math.floor(parsedLimit), 100)
+        : 50;
+      const transactions = await this.getTransactionHistoryUseCase.execute(id, limit);
+      return res.status(200).json(transactions);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      const status = message === 'Wallet not found' ? 404 : 400;
+      return res.status(status).json({ error: message });
     }
   };
 

@@ -5,6 +5,7 @@ import { GetBalance } from '../../application/use-cases/GetBalance';
 import { Deposit } from '../../application/use-cases/Deposit';
 import { Withdraw } from '../../application/use-cases/Withdraw';
 import { Transfer } from '../../application/use-cases/Transfer';
+import { GetTransactionHistory } from '../../application/use-cases/GetTransactionHistory';
 import { TransferDomainService } from '../../domain/services/TransferDomainService';
 import { WalletController } from './controllers/WalletController';
 import { createWalletRouter } from './routes/walletRoutes';
@@ -21,6 +22,7 @@ export function createApp(walletRepository: WalletRepository): Application {
   const withdraw = new Withdraw(walletRepository);
   const transferService = new TransferDomainService();
   const transfer = new Transfer(walletRepository, transferService);
+  const getTransactionHistory = new GetTransactionHistory(walletRepository);
 
   const controller = new WalletController(
     createWallet,
@@ -28,6 +30,7 @@ export function createApp(walletRepository: WalletRepository): Application {
     deposit,
     withdraw,
     transfer,
+    getTransactionHistory,
     walletRepository
   );
 
